@@ -1,0 +1,19 @@
+{
+  "uid": "reservations-tail",
+  "title": "Reservations — Long Tail",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    { "id": 1, "type": "timeseries", "title": "P50 / P90 / P99 / P99.9 по маршрутам", "datasource": { "type": "prometheus", "uid": "prometheus" }, "gridPos": { "x": 0, "y": 0, "w": 16, "h": 10 }, "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }, "targets": [
+      { "refId": "A", "expr": "route:http_server_request_duration_seconds:p50_5m", "legendFormat": "p50 {{http_route}}" },
+      { "refId": "B", "expr": "route:http_server_request_duration_seconds:p90_5m", "legendFormat": "p90 {{http_route}}" },
+      { "refId": "C", "expr": "histogram_quantile(0.99, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))", "legendFormat": "p99 {{http_route}}", "exemplar": true },
+      { "refId": "D", "expr": "histogram_quantile(0.999, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))", "legendFormat": "p99.9 {{http_route}}", "exemplar": true }
+    ] },
+    { "id": 2, "type": "heatmap", "title": "Распределение длительности запросов", "datasource": { "type": "prometheus", "uid": "prometheus" }, "gridPos": { "x": 16, "y": 0, "w": 8, "h": 10 }, "targets": [ { "refId": "A", "expr": "sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))", "format": "heatmap", "legendFormat": "{{le}}" } ] },
+    { "id": 3, "type": "timeseries", "title": "Трафик по маршрутам", "datasource": { "type": "prometheus", "uid": "prometheus" }, "gridPos": { "x": 0, "y": 10, "w": 12, "h": 7 }, "targets": [ { "refId": "A", "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count[1m]))", "legendFormat": "{{http_route}}" } ] },
+    { "id": 4, "type": "stat", "title": "Готовность БД", "datasource": { "type": "prometheus", "uid": "prometheus" }, "gridPos": { "x": 12, "y": 10, "w": 6, "h": 7 }, "targets": [ { "refId": "A", "expr": "reservations_ready" } ] }
+  ],
+  "tags": ["reservations", "tail-latency"]
+}

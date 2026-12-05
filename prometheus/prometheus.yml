@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files: [rules.yml]
+
+scrape_configs:
+  - job_name: otel-collector
+    honor_labels: true # job/instance берём из ресурса (service.name), а не "otel-collector"
+    static_configs:
+      - targets: ["otel-collector:8889"]

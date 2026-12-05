@@ -1,0 +1,40 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter: # первым в цепочке: при нехватке памяти отбрасывает данные, а не падает
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch: {}
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+  prometheus: # Prometheus скрейпит :8889
+    endpoint: 0.0.0.0:8889
+    enable_open_metrics: true # нужно для exemplars
+    translation_strategy: UnderscoreEscapingWithSuffixes # http_server_request_duration_seconds, *_total
+    resource_constant_labels: # service.name → лейбл service_name
+      included: [service.name, service.version, deployment.environment.name]
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

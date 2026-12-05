@@ -1,0 +1,117 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: alert-sink
+    receivers:
+      - uid: alert-sink
+        type: webhook
+        settings:
+          url: http://alert-sink:8080/
+
+policies:
+  - orgId: 1
+    receiver: alert-sink
+    group_by: [alertname]
+    group_wait: 10s
+    group_interval: 30s
+    repeat_interval: 1h
+
+groups:
+  - orgId: 1
+    name: reservations-slo
+    folder: Reservations
+    interval: 30s
+    rules:
+      - uid: slo-availability
+        title: SLOAvailabilityBreach
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: critical }
+        annotations:
+          summary: Доступность ниже SLO 99% за 5 минут
+          description: "SLI = {{ $values.A.Value }}"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: service:sli_availability:ratio_5m
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [0.99] }
+
+      - uid: service-not-ready
+        title: ServiceNotReady
+        condition: C
+        for: 30s
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: critical }
+        annotations: { summary: Проверка готовности сервиса не проходит }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 60, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, expr: reservations_ready, instant: true }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+
+      - uid: latency-slo
+        title: LatencySLOBreach
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations: { summary: Доля запросов быстрее 500 мс ниже 95% }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, expr: service:sli_latency:ratio_5m, instant: true }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [0.95] }
+
+      - uid: tail-latency
+        title: TailLatencyDegradation
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: warning }
+        annotations: { summary: P99 выше 1 секунды при стабильной медиане }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, expr: 'route:http_server_request_duration_seconds:p99_5m and on (http_route) (route:http_server_request_duration_seconds:p50_5m < 0.2)', instant: true }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [1] }
