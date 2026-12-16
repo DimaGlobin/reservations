@@ -1,6 +1,7 @@
 package chaos
 
 import (
+	"log/slog"
 	"math"
 	"math/rand/v2"
 	"net/http"
@@ -29,8 +30,10 @@ func Middleware(next http.Handler) http.Handler {
 		business := strings.HasPrefix(r.URL.Path, "/reservations") || strings.HasPrefix(r.URL.Path, "/resources")
 		if business && c.TailRatio > 0 && rand.Float64() < c.TailRatio {
 			ctx, span := otel.Tracer("reservations/chaos").Start(r.Context(), "chaos.tail_delay")
+			delay := sample(c.MinDelay, c.MaxDelay)
+			slog.InfoContext(ctx, "chaos tail delay", "delay_ms", delay.Milliseconds(), "http.route", r.Pattern)
 			select {
-			case <-time.After(sample(c.MinDelay, c.MaxDelay)):
+			case <-time.After(delay):
 			case <-ctx.Done():
 			}
 			span.End()

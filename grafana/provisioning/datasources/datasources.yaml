@@ -24,6 +24,15 @@ datasources:
           - { key: service.name, value: service_name }
       tracesToMetrics:
         datasourceUid: prometheus
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        tags:
+          - { key: service.name, value: service_name }
+          - { key: http.route, value: http_route }
+          - { key: http.request.method, value: http_request_method }
+        queries:
+          - name: RPS
+            query: 'sum(rate(http_server_request_duration_seconds_count{$${__tags}}[1m]))'
       lokiSearch:
         datasourceUid: loki
 
