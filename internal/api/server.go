@@ -101,6 +101,9 @@ func (s *Server) CreateReservation(ctx context.Context, req CreateReservationReq
 	if !b.End.After(b.Start) {
 		return CreateReservation422JSONResponse{Message: "end must be after start"}, nil
 	}
+	if b.Customer == "" {
+		return CreateReservation422JSONResponse{Message: "customer must not be empty"}, nil
+	}
 	rtype, err := s.st.ResourceType(ctx, b.ResourceId)
 	if errors.Is(err, store.ErrNotFound) {
 		return CreateReservation404JSONResponse{NotFoundJSONResponse{Message: "resource not found"}}, nil

@@ -1,4 +1,3 @@
-// Package chaos — трек В: искусственный «хвост» задержек у доли запросов.
 package chaos
 
 import (
@@ -13,7 +12,7 @@ import (
 )
 
 type Config struct {
-	TailRatio          float64 // доля запросов с задержкой, 0 — выключено
+	TailRatio          float64
 	MinDelay, MaxDelay time.Duration
 }
 
@@ -24,8 +23,6 @@ func init() { cfg.Store(&Config{}) }
 func Set(c Config) { cfg.Store(&c) }
 func Get() Config  { return *cfg.Load() }
 
-// Middleware задерживает только бизнес-роуты: пробы и /admin не трогаем,
-// иначе /readyz начнёт «моргать» и защита от ложных падений сломается.
 func Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := Get()

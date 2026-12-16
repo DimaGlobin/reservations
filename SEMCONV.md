@@ -1,12 +1,12 @@
 # Reservations metrics
 
-| Metric | Type / unit | Attributes | Meaning |
-|---|---|---|---|
-| `reservations.created` | Counter, `{reservation}` | `reservations.resource.type` (`room`, `table`, `hotel_room`) | Successfully created reservations |
-| `reservations.conflicts` | Counter, `{conflict}` | `reservations.resource.type` | Attempts rejected because the slot is occupied |
-| `reservations.cancelled` | Counter, `{reservation}` | `reservations.resource.type`, `reservations.cancel.reason` (`user`) | Cancelled reservations |
-| `reservations.lead_time` | Histogram, `h` | `reservations.resource.type` | Time from reservation to its start |
-| `reservations.ready` | Gauge, unitless (`0`/`1`) | none | Latest database readiness probe result |
+| Metric | Type / unit | Attributes | Cardinality | Meaning |
+|---|---|---|---|---|
+| `reservations.created` | Counter, `{reservation}` | `reservations.resource.type` (`room`, `table`, `hotel_room`) | ≤ 3 (one series per resource type) | Successfully created reservations |
+| `reservations.conflicts` | Counter, `{conflict}` | `reservations.resource.type` | ≤ 3 | Attempts rejected because the slot is occupied |
+| `reservations.cancelled` | Counter, `{reservation}` | `reservations.resource.type`, `reservations.cancel.reason` (`user`) | ≤ 3 (`resource.type` × known reasons) | Cancelled reservations |
+| `reservations.lead_time` | Histogram, `h` (explicit buckets 1, 6, 24, 72, 168, 720, 2160, 8760) | `reservations.resource.type` | ≤ 3 × (1 + 8 buckets) | Time from reservation to its start |
+| `reservations.ready` | Gauge, unitless (`0`/`1`) | none | 1 | Latest database readiness probe result |
 
 Prometheus exports counters with `_total`; example queries:
 

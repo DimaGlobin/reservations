@@ -25,16 +25,20 @@ import (
 const addr = ":8000"
 
 func main() {
-	// В distroless нет curl: docker healthcheck вызывает сам бинарь.
 	if len(os.Args) > 1 && os.Args[1] == "-healthcheck" {
-		resp, err := http.Get("http://localhost" + addr + "/healthz")
-		if err != nil || resp.StatusCode != http.StatusOK {
+		client := http.Client{Timeout: 2 * time.Second}
+		resp, err := client.Get("http://localhost" + addr + "/healthz")
+		if err != nil {
+			os.Exit(1)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
 			os.Exit(1)
 		}
 		return
 	}
 	if err := run(); err != nil {
-		slog.Error("fatal", "error", err)
+		slog.ErrorContext(context.Background(), "fatal", "error", err)
 		os.Exit(1)
 	}
 }
@@ -58,7 +62,7 @@ func run() error {
 	srv := &http.Server{Addr: addr, Handler: newHandlerWithServer(apiServer), ReadHeaderTimeout: 5 * time.Second}
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
-	slog.Info("listening", "addr", addr)
+	slog.InfoContext(ctx, "listening", "addr", addr)
 
 	select {
 	case err := <-errCh:
@@ -68,7 +72,6 @@ func run() error {
 	case <-ctx.Done():
 	}
 
-	// Порядок важен: сначала дожидаемся запросов, потом закрываем БД, в конце — сбрасываем телеметрию.
 	shCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	err = srv.Shutdown(shCtx)
@@ -96,16 +99,13 @@ func newHandlerWithServer(server *api.Server) http.Handler {
 	mux := http.NewServeMux()
 	handler := api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
 		BaseRouter:  mux,
-		Middlewares: []api.MiddlewareFunc{chaos.Middleware, routeAttr}, // последний — внешний
+		Middlewares: []api.MiddlewareFunc{chaos.Middleware, routeAttr},
 	})
 	return otelhttp.NewHandler(handler, "http.server",
-		// Пробы не трейсим и не считаем в SLI.
 		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" && r.URL.Path != "/readyz" }),
 	)
 }
 
-// routeAttr кладёт http.route (шаблон, напр. "/reservations/{id}") в серверный спан.
-// otelhttp v0.72 берёт r.Pattern для имени спана и метрик, но не для атрибута спана.
 func routeAttr(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, route, _ := strings.Cut(r.Pattern, " ")

@@ -47,7 +47,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "422":
-          description: Некорректный интервал (end <= start)
+          description: Некорректные данные брони (end <= start или пустой customer)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

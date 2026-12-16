@@ -27,7 +27,7 @@ func TestTelemetryContract(t *testing.T) {
 		sdkmetric.Stream{Aggregation: sdkmetric.AggregationExplicitBucketHistogram{Boundaries: telemetry.DurationBuckets}},
 	))))
 
-	h := newHandler(nil) // /admin/chaos и /healthz не ходят в БД
+	h := newHandler(nil)
 	for _, r := range []*http.Request{
 		httptest.NewRequest(http.MethodPost, "/admin/chaos", strings.NewReader(`{"tail_ratio":0,"tail_delay_min_ms":0,"tail_delay_max_ms":0}`)),
 		httptest.NewRequest(http.MethodGet, "/healthz", nil),

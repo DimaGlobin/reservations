@@ -16,6 +16,8 @@ API: `http://localhost:8000`; Grafana: `http://localhost:3000` (анонимны
 
 ## Проверки и демонстрация
 
+Тесты: `go test ./...`. Тест на конкурентный конфликт брони поднимает временный `postgres:16-alpine` через Docker (или берёт DSN из `TEST_DATABASE_URL`).
+
 ```sh
 curl -fsS http://localhost:8000/healthz
 curl -i http://localhost:8000/readyz

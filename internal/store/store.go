@@ -1,4 +1,3 @@
-// Package store — доступ к Postgres через pgxpool; DB-спаны даёт otelpgx.
 package store
 
 import (
@@ -30,8 +29,6 @@ type Reservation struct {
 
 type Store struct{ pool *pgxpool.Pool }
 
-// New не ходит в БД: пул подключается лениво, поэтому сервис стартует и живёт при упавшей БД
-// (/healthz=200, /readyz=503) — это нужно для сценария защиты №1.
 func New(ctx context.Context, dsn string) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -73,7 +70,6 @@ func (s *Store) ResourceType(ctx context.Context, id int64) (string, error) {
 	return t, err
 }
 
-// FreeSlots — свободные часовые слоты 09:00–18:00 UTC на дату.
 func (s *Store) FreeSlots(ctx context.Context, resourceID int64, day time.Time) ([]time.Time, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT s FROM generate_series($2::timestamptz + interval '9 hour', $2::timestamptz + interval '17 hour', interval '1 hour') s
@@ -87,7 +83,6 @@ func (s *Store) FreeSlots(ctx context.Context, resourceID int64, day time.Time) 
 	return pgx.CollectRows(rows, pgx.RowTo[time.Time])
 }
 
-// Create вставляет бронь. Пересечение ловит EXCLUDE-констрейнт в БД (код 23P01) → ErrConflict.
 func (s *Store) Create(ctx context.Context, r Reservation) (int64, error) {
 	var id int64
 	err := s.pool.QueryRow(ctx,
@@ -95,9 +90,9 @@ func (s *Store) Create(ctx context.Context, r Reservation) (int64, error) {
 		r.ResourceID, r.Customer, r.Start, r.End).Scan(&id)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pgErr.Code {
-		case "23P01": // exclusion_violation
+		case "23P01", "40P01":
 			return 0, ErrConflict
-		case "23503": // foreign_key_violation — ресурс удалили между проверкой и вставкой
+		case "23503":
 			return 0, ErrNotFound
 		}
 	}
@@ -115,7 +110,6 @@ func (s *Store) Get(ctx context.Context, id int64) (Reservation, error) {
 	return r, err
 }
 
-// Cancel удаляет бронь и возвращает тип ресурса для метрики.
 func (s *Store) Cancel(ctx context.Context, id int64) (string, error) {
 	var t string
 	err := s.pool.QueryRow(ctx,
