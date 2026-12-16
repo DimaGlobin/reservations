@@ -106,7 +106,13 @@ groups:
           - refId: A
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: prometheus
-            model: { refId: A, expr: 'route:http_server_request_duration_seconds:p99_5m and on (http_route) (route:http_server_request_duration_seconds:p50_5m < 0.2)', instant: true }
+            model:
+              refId: A
+              expr: >-
+                route:http_server_request_duration_seconds:p99_5m
+                and on (http_route) (route:http_server_request_duration_seconds:p50_5m < 0.2)
+                and on () (service:sli_latency:ratio_5m >= 0.95)
+              instant: true
           - refId: C
             datasourceUid: __expr__
             model:

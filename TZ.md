@@ -167,7 +167,7 @@ histogram_quantile(0.99, sum by (le, http_route) (rate(http_server_request_durat
 # P50
 histogram_quantile(0.50, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))
 ```
-`TailLatencyDegradation`: **P99 > 1 s AND P50 < 0.2 s** (хвост деградировал, медиана в норме). Если растёт и P50 — это общая деградация, её ловит `LatencySLOBreach`, а этот алёрт молчит. На дашборде — отдельная панель P50/P90/P99/P99.9 и heatmap гистограммы.
+`TailLatencyDegradation` срабатывает при **P99 > 1 с и P50 < 0,2 с** на маршруте, пока общий SLO задержки выполнен. Нарушение общего SLO обнаруживает `LatencySLOBreach`, даже если медиана части маршрутов ещё в норме. На дашборде показаны P50/P90/P99/P99.9 и heatmap гистограммы.
 
 Вынести P99/P50 в Prometheus recording rules (`job:http_p99:5m`), алёрт строить по ним.
 
