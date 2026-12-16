@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -167,12 +168,28 @@ func (s *Server) Readyz(ctx context.Context, _ ReadyzRequestObject) (ReadyzRespo
 }
 
 func (s *Server) SetChaos(ctx context.Context, req SetChaosRequestObject) (SetChaosResponseObject, error) {
-	b := *req.Body
+	b := req.Body
+	if b == nil || b.TailRatio == nil || *b.TailRatio < 0 || *b.TailRatio > 1 {
+		return SetChaos422JSONResponse{Message: "tail_ratio must be between 0 and 1"}, nil
+	}
+	config := SetChaos200JSONResponse{TailRatio: *b.TailRatio}
+	switch {
+	case config.TailRatio == 0 && b.TailDelayMinMs == nil && b.TailDelayMaxMs == nil:
+	case b.TailDelayMinMs == nil || b.TailDelayMaxMs == nil:
+		return SetChaos422JSONResponse{Message: "both delay bounds are required"}, nil
+	default:
+		const maxDelayMS = math.MaxInt64 / int64(time.Millisecond)
+		lo, hi := *b.TailDelayMinMs, *b.TailDelayMaxMs
+		if lo < 0 || hi < lo || hi > maxDelayMS {
+			return SetChaos422JSONResponse{Message: "delay bounds must satisfy 0 <= min <= max <= 9223372036854 ms"}, nil
+		}
+		config.TailDelayMinMs, config.TailDelayMaxMs = lo, hi
+	}
 	chaos.Set(chaos.Config{
-		TailRatio: b.TailRatio,
-		MinDelay:  time.Duration(b.TailDelayMinMs) * time.Millisecond,
-		MaxDelay:  time.Duration(max(b.TailDelayMaxMs, b.TailDelayMinMs)) * time.Millisecond,
+		TailRatio: config.TailRatio,
+		MinDelay:  time.Duration(config.TailDelayMinMs) * time.Millisecond,
+		MaxDelay:  time.Duration(config.TailDelayMaxMs) * time.Millisecond,
 	})
-	slog.WarnContext(ctx, "chaos config changed", "tail_ratio", b.TailRatio, "min_ms", b.TailDelayMinMs, "max_ms", b.TailDelayMaxMs)
-	return SetChaos200JSONResponse(b), nil
+	slog.WarnContext(ctx, "chaos config changed", "tail_ratio", config.TailRatio, "min_ms", config.TailDelayMinMs, "max_ms", config.TailDelayMaxMs)
+	return config, nil
 }

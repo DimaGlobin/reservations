@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -15,8 +16,53 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/DimaGlobin/reservations/internal/chaos"
 	"github.com/DimaGlobin/reservations/internal/telemetry"
 )
+
+func TestChaosConfig(t *testing.T) {
+	previous := chaos.Get()
+	t.Cleanup(func() { chaos.Set(previous) })
+	h := newHandler(nil)
+	post := func(body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/admin/chaos", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	valid := chaos.Config{TailRatio: 0.02, MinDelay: 800 * time.Millisecond, MaxDelay: 3 * time.Second}
+	w := post(`{"tail_ratio":0.02,"tail_delay_min_ms":800,"tail_delay_max_ms":3000}`)
+	if got := chaos.Get(); w.Code != http.StatusOK || got != valid {
+		t.Fatalf("enable: status %d, config %+v", w.Code, got)
+	}
+
+	cases := map[string]string{
+		"missing ratio":   `{}`,
+		"negative ratio":  `{"tail_ratio":-0.1,"tail_delay_min_ms":800,"tail_delay_max_ms":3000}`,
+		"ratio above one": `{"tail_ratio":1.1,"tail_delay_min_ms":800,"tail_delay_max_ms":3000}`,
+		"missing bounds":  `{"tail_ratio":0.02}`,
+		"negative delay":  `{"tail_ratio":0.02,"tail_delay_min_ms":-1,"tail_delay_max_ms":3000}`,
+		"reversed bounds": `{"tail_ratio":0.02,"tail_delay_min_ms":3000,"tail_delay_max_ms":800}`,
+		"delay overflow":  `{"tail_ratio":0.02,"tail_delay_min_ms":800,"tail_delay_max_ms":9223372036855}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := post(body)
+			if w.Code != http.StatusUnprocessableEntity {
+				t.Errorf("status %d, body %s", w.Code, w.Body)
+			}
+			if got := chaos.Get(); got != valid {
+				t.Errorf("invalid request changed config to %+v", got)
+			}
+		})
+	}
+
+	w = post(`{"tail_ratio":0}`)
+	if got := chaos.Get(); w.Code != http.StatusOK || got != (chaos.Config{}) {
+		t.Fatalf("disable: status %d, config %+v", w.Code, got)
+	}
+}
 
 func TestTelemetryContract(t *testing.T) {
 	spans := tracetest.NewInMemoryExporter()

@@ -40,10 +40,20 @@ func (e ResourceType) Valid() bool {
 
 // ChaosConfig defines model for ChaosConfig.
 type ChaosConfig struct {
-	TailDelayMaxMs int     `json:"tail_delay_max_ms"`
-	TailDelayMinMs int     `json:"tail_delay_min_ms"`
-	TailRatio      float64 `json:"tail_ratio"`
+	TailDelayMaxMs ChaosDelayMilliseconds `json:"tail_delay_max_ms"`
+	TailDelayMinMs ChaosDelayMilliseconds `json:"tail_delay_min_ms"`
+	TailRatio      float64                `json:"tail_ratio"`
 }
+
+// ChaosConfigInput defines model for ChaosConfigInput.
+type ChaosConfigInput struct {
+	TailDelayMaxMs *ChaosDelayMilliseconds `json:"tail_delay_max_ms,omitempty"`
+	TailDelayMinMs *ChaosDelayMilliseconds `json:"tail_delay_min_ms,omitempty"`
+	TailRatio      *float64                `json:"tail_ratio"`
+}
+
+// ChaosDelayMilliseconds defines model for ChaosDelayMilliseconds.
+type ChaosDelayMilliseconds = int64
 
 // Error defines model for Error.
 type Error struct {
@@ -97,7 +107,7 @@ type GetAvailabilityParams struct {
 }
 
 // SetChaosJSONRequestBody defines body for SetChaos for application/json ContentType.
-type SetChaosJSONRequestBody = ChaosConfig
+type SetChaosJSONRequestBody = ChaosConfigInput
 
 // CreateReservationJSONRequestBody defines body for CreateReservation for application/json ContentType.
 type CreateReservationJSONRequestBody = NewReservation
@@ -455,6 +465,31 @@ func (response SetChaos200JSONResponse) VisitSetChaosResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetChaos400TextResponse string
+
+func (response SetChaos400TextResponse) VisitSetChaosResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type SetChaos422JSONResponse Error
+
+func (response SetChaos422JSONResponse) VisitSetChaosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
