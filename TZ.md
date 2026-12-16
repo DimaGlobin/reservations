@@ -158,7 +158,7 @@ Contact point: любой рабочий (webhook на локальный `webho
 ### 5.2 Агрессивный генератор (k6)
 - Executor `ramping-arrival-rate` (open model: RPS не падает, когда сервис тормозит — иначе хвост маскируется, coordinated omission).
 - Микс сценариев: 70% availability, 20% create, 10% cancel; ~10% create в «горячие» слоты → честные 409.
-- Профили: `baseline` (стабильный RPS) и `aggressive` (пики ×5) — переключение через env.
+- Профили `baseline` и `aggressive` переключаются через `PROFILE`. По умолчанию пик в пять раз выше baseline. Интенсивность и время плато можно задать через `AGGRESSIVE_RPS` и `AGGRESSIVE_HOLD`.
 
 ### 5.3 Квантили и алёрт
 ```promql

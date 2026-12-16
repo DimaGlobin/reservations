@@ -14,6 +14,7 @@ services:
 
   app:
     build: .
+    cpus: ${APP_CPUS:-0}
     environment:
       DATABASE_URL: postgres://reservations:reservations@postgres:5432/reservations
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
@@ -79,5 +80,11 @@ services:
     environment:
       BASE_URL: http://app:8000
       PROFILE: ${PROFILE:-baseline}
+      BASELINE_RPS: ${BASELINE_RPS:-20}
+      BASELINE_DURATION: ${BASELINE_DURATION:-24h}
+      AGGRESSIVE_RPS: ${AGGRESSIVE_RPS:-}
+      AGGRESSIVE_RAMP: ${AGGRESSIVE_RAMP:-30s}
+      AGGRESSIVE_HOLD: ${AGGRESSIVE_HOLD:-5m}
+      AGGRESSIVE_MAX_VUS: ${AGGRESSIVE_MAX_VUS:-1000}
     volumes:
       - ./loadgen:/scripts:ro
