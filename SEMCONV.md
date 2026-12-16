@@ -14,7 +14,7 @@ Prometheus exports counters with `_total`; example queries:
 sum by (reservations_resource_type) (rate(reservations_created_total[5m]))
 sum by (reservations_resource_type) (rate(reservations_conflicts_total[5m]))
 sum by (reservations_resource_type, reservations_cancel_reason) (rate(reservations_cancelled_total[5m]))
-histogram_quantile(0.95, sum by (le, reservations_resource_type) (rate(reservations_lead_time_bucket[5m])))
+histogram_quantile(0.95, sum by (le, reservations_resource_type) (rate(reservations_lead_time_hours_bucket[5m])))
 reservations_ready
 ```
 

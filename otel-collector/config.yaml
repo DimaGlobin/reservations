@@ -3,6 +3,17 @@ receivers:
     protocols:
       grpc: { endpoint: 0.0.0.0:4317 }
       http: { endpoint: 0.0.0.0:4318 }
+  http_check/liveness:
+    collection_interval: 10s
+    timeout: 2s
+    metrics:
+      httpcheck.status:
+        attributes: [http.url, http.status_class] # один ряд для успеха и ошибки пробы
+      httpcheck.error:
+        enabled: false
+    targets:
+      - endpoint: http://app:8000/healthz
+        method: GET
 
 processors:
   memory_limiter: # первым в цепочке: при нехватке памяти отбрасывает данные, а не падает
@@ -31,7 +42,7 @@ service:
       processors: [memory_limiter, batch]
       exporters: [otlp/tempo]
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, http_check/liveness]
       processors: [memory_limiter, batch]
       exporters: [prometheus]
     logs:

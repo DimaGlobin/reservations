@@ -19,7 +19,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 5
       },
       "fieldConfig": {
@@ -58,9 +58,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 6,
+        "x": 4,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 5
       },
       "fieldConfig": {
@@ -122,7 +122,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Errors: 4xx/5xx по кодам",
+      "title": "Доля ответов 5xx и 409 за 5 мин",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -135,23 +135,28 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "percentunit",
+          "min": 0
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (http_response_status_code) (rate(http_server_request_duration_seconds_count{http_response_status_code=~\"4..|5..\"}[1m]))",
-          "legendFormat": "{{http_response_status_code}}",
-          "exemplar": true
+          "expr": "1 - service:sli_availability:ratio_5m",
+          "legendFormat": "5xx"
+        },
+        {
+          "refId": "B",
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{http_response_status_code=\"409\"}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count[5m]))",
+          "legendFormat": "409"
         }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Duration: P50 / P99 по роутам",
+      "title": "P50 / P95 / P99 по маршрутам",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -173,6 +178,11 @@
           "refId": "A",
           "expr": "route:http_server_request_duration_seconds:p50_5m",
           "legendFormat": "p50 {{http_route}}"
+        },
+        {
+          "refId": "C",
+          "expr": "route:http_server_request_duration_seconds:p95_5m",
+          "legendFormat": "p95 {{http_route}}"
         },
         {
           "refId": "B",
@@ -246,6 +256,139 @@
         {
           "refId": "A",
           "expr": "{service_name=\"reservations-api\"}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "SLI и цели SLO за 5 мин",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "service:sli_availability:ratio_5m",
+          "legendFormat": "Доступность"
+        },
+        {
+          "refId": "B",
+          "expr": "vector(0.99)",
+          "legendFormat": "Цель доступности"
+        },
+        {
+          "refId": "C",
+          "expr": "service:sli_latency:ratio_5m",
+          "legendFormat": "До 500 мс"
+        },
+        {
+          "refId": "D",
+          "expr": "vector(0.95)",
+          "legendFormat": "Цель задержки"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Остаток бюджета ошибок за 5 мин",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Доля оставшегося бюджета для доступности (1% ошибок) и задержки (5% медленных запросов).",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min((service:sli_availability:ratio_5m - 0.99) / 0.01, 0)",
+          "legendFormat": "Доступность"
+        },
+        {
+          "refId": "B",
+          "expr": "clamp_min((service:sli_latency:ratio_5m - 0.95) / 0.05, 0)",
+          "legendFormat": "Задержка"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Пробы сервиса",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Ошибка",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "OK",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "reservations_ready",
+          "legendFormat": "/readyz",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(httpcheck_status{http_url=\"http://app:8000/healthz\",http_status_class=\"2xx\"}) or vector(0)",
+          "legendFormat": "/healthz",
+          "instant": true,
+          "range": false
         }
       ]
     }

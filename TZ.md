@@ -59,7 +59,7 @@
 
 **Правила:**
 - Сервис шлёт **всё** только по OTLP в Collector. Никаких прямых экспортёров в Prometheus/Loki/Tempo из приложения.
-- Collector: `receivers: otlp` → `processors: memory_limiter, batch` → `exporters: otlp/tempo, prometheus, otlphttp/loki`.
+- Collector: `receivers: otlp` → `processors: memory_limiter, batch` → `exporters: otlp/tempo, prometheus, otlphttp/loki`. Receiver `http_check/liveness` проверяет `/healthz` и отправляет результат в Prometheus.
 - Grafana провижинится файлами (`grafana/provisioning/...`): datasources, dashboards, alert rules. Никаких ручных кликов — всё воспроизводится с нуля.
 
 ### 2.1 Контракт между участниками (фиксируем в день 1, дальше работаем параллельно)
