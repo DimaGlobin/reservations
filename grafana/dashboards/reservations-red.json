@@ -6,7 +6,7 @@
     "from": "now-30m",
     "to": "now"
   },
-  "refresh": "10s",
+  "refresh": "2s",
   "panels": [
     {
       "id": 1,
@@ -113,7 +113,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count[1m]))",
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count[15s]))",
           "legendFormat": "{{http_route}}",
           "exemplar": true
         }
@@ -148,7 +148,7 @@
         },
         {
           "refId": "B",
-          "expr": "(sum(rate(http_server_request_duration_seconds_count{http_response_status_code=\"409\"}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count[5m]))",
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{http_response_status_code=\"409\"}[30s])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count[30s]))",
           "legendFormat": "409"
         }
       ]
@@ -186,7 +186,7 @@
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.99, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[30s])))",
           "legendFormat": "p99 {{http_route}}",
           "exemplar": true
         }
@@ -215,19 +215,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(reservations_created_total[1m])) * 60",
+          "expr": "sum(rate(reservations_created_total[15s])) * 60",
           "legendFormat": "created",
           "exemplar": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(reservations_conflicts_total[1m])) * 60",
+          "expr": "sum(rate(reservations_conflicts_total[15s])) * 60",
           "legendFormat": "conflicts",
           "exemplar": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(reservations_cancelled_total[1m])) * 60",
+          "expr": "sum(rate(reservations_cancelled_total[15s])) * 60",
           "legendFormat": "cancelled",
           "exemplar": true
         }
